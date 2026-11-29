@@ -205,7 +205,7 @@ FIVE_HOUR_DEFAULT = "5-hour: --"
 WEEKLY_DEFAULT = "Weekly: --"
 UPDATED_DEFAULT = "Updated: --"
 # A reading whose capture time is missing or unreadable: R1 has no exception.
-UPDATED_UNKNOWN = "⚠ capture time unknown"
+UPDATED_UNKNOWN = "⚠ Capture time unknown"
 
 # ---------------------------------------------------------------------------
 # Settings persistence (NSUserDefaults)
