@@ -523,8 +523,8 @@ carry a fresh capture time so they keep testing what they were written for.
 
 ### 7.3 Gaps still open
 
-One gap is left. It gives the location and the constraint, the design is
-opened in ADR 0004. It fits inside R9.
+No gap is left open. The last one, kept below for its location and
+constraint, was settled by ADR 0004 (accepted, option A). It fits inside R9.
 
 **FIXED-9 (was GAP-4). The partial-capture fill now has a pre-reset guard.**
 Not touched by the branch. The fill in `_merge_usage` copies the desktop 5h
@@ -546,8 +546,10 @@ void, the same way `_merge_window` voids a desktop sample that predates a
 known reset. That check can live in `_update_display`, where `_last_reset`
 is at hand, or the capture script can persist the dropped window's
 `resets_at` so the guard survives an app restart. Both stay inside
-`~/.tokease`. The choice between the two is an architecture decision, opened
-as [ADR 0004](../adr/0004-garde-pre-reset-capture-partielle.md).
+`~/.tokease`. [ADR 0004](../adr/0004-garde-pre-reset-capture-partielle.md)
+(accepted, option A) chose the first: the check is `_predates_last_reset` in
+`tracker.py`, called from `_update_display`, and `TestPreResetGuard` in
+`tests/test_tracker.py` covers it.
 
 ### 7.4 Choices that belong to the product owner
 
