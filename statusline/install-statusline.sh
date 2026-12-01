@@ -63,7 +63,8 @@ write_with_jq() {
   # (cp/redirect would otherwise apply the umask, e.g. 0600 → 0644).
   local orig_mode
   orig_mode="$(stat -f %Lp "$SETTINGS" 2>/dev/null || true)"
-  local backup="$SETTINGS.bak.$(date +%Y%m%d-%H%M%S)"
+  local backup
+  backup="$SETTINGS.bak.$(date +%Y%m%d-%H%M%S)"
   cp "$SETTINGS" "$backup"
   [[ -n "$orig_mode" ]] && chmod "$orig_mode" "$backup" 2>/dev/null || true
   local tmp="$SETTINGS.tokease.tmp"

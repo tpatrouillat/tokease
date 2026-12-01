@@ -279,7 +279,7 @@ The CLI user's case.
 | D1 | Mac wakes after hours. The pre-sleep title stands until the next render (immediate if the timer was due during sleep, else up to one interval) | last render | pre-sleep value, no `~`, until re-rendered | | | OK per section 2, CHOICE-4 |
 | D2 | Refresh interval set to "Every hour" | | a title without `~` can be up to 20 min + 60 min old | | | CHOICE-4 |
 | D3 | Clock moved backwards, `captured_at` in the future | | treated as fresh | | | OK (no rule needed) |
-| D4 | `captured_at` missing or garbled in the statusline file | treated as maximally old in the merge, marked `~` when alone, no age ceiling | `~42%` | `⚠ capture time unknown` | | FIXED-9 |
+| D4 | `captured_at` missing or garbled in the statusline file | treated as maximally old in the merge, marked `~` when alone, no age ceiling | `~42%` | `⚠ Capture time unknown` | | FIXED-9 |
 
 ### 6.5 Display modes and options
 
@@ -510,7 +510,7 @@ maximally old in `_merge_usage` but rendered with no `~`, no age ceiling and
 writes that file and it always stamps an integer, so this needed a hand edit
 or a foreign writer. R1 says an unknown age is not a fresh one.
 Fix: `_update_display` marks the title when the age is unknown, and
-`_freshness_label` says `⚠ capture time unknown` instead of `Updated: --`.
+`_freshness_label` says `⚠ Capture time unknown` instead of `Updated: --`.
 The age ceiling still needs a known age: a reading of unknown age is shown,
 marked, not voided, since nothing says its window ended.
 Checked: `test_a_reading_with_no_capture_time_is_marked_stale`,
