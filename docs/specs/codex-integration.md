@@ -141,7 +141,7 @@ the last complete line backwards:
 
 The line's own `timestamp` (ISO 8601, `Z`) is the capture time, parsed with
 the existing `_parse_iso`. No `timestamp` or unparsable → the reading is
-dropped (R1: an unknown age would show as `⚠ capture time unknown`, but a
+dropped (R1: an unknown age would show as `⚠ Capture time unknown`, but a
 rollout event without a timestamp is a format change we do not want to
 guess through, so the whole reading is dropped and the block stays absent).
 
