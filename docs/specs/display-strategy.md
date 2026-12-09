@@ -279,7 +279,7 @@ The CLI user's case.
 | D1 | Mac wakes after hours. The pre-sleep title stands until the next render (immediate if the timer was due during sleep, else up to one interval) | last render | pre-sleep value, no `~`, until re-rendered | | | OK per section 2, CHOICE-4 |
 | D2 | Refresh interval set to "Every hour" | | a title without `~` can be up to 20 min + 60 min old | | | CHOICE-4 |
 | D3 | Clock moved backwards, `captured_at` in the future | | treated as fresh | | | OK (no rule needed) |
-| D4 | `captured_at` missing or garbled in the statusline file | treated as maximally old in the merge, marked `~` when alone, no age ceiling | `~42%` | `⚠ capture time unknown` | | FIXED-9 |
+| D4 | `captured_at` missing or garbled in the statusline file | treated as maximally old in the merge, marked `~` when alone, no age ceiling | `~42%` | `⚠ Capture time unknown` | | FIXED-9 |
 
 ### 6.5 Display modes and options
 
@@ -510,7 +510,7 @@ maximally old in `_merge_usage` but rendered with no `~`, no age ceiling and
 writes that file and it always stamps an integer, so this needed a hand edit
 or a foreign writer. R1 says an unknown age is not a fresh one.
 Fix: `_update_display` marks the title when the age is unknown, and
-`_freshness_label` says `⚠ capture time unknown` instead of `Updated: --`.
+`_freshness_label` says `⚠ Capture time unknown` instead of `Updated: --`.
 The age ceiling still needs a known age: a reading of unknown age is shown,
 marked, not voided, since nothing says its window ended.
 Checked: `test_a_reading_with_no_capture_time_is_marked_stale`,
@@ -523,8 +523,8 @@ carry a fresh capture time so they keep testing what they were written for.
 
 ### 7.3 Gaps still open
 
-One gap is left. It gives the location and the constraint, the design is
-opened in ADR 0004. It fits inside R9.
+No gap is left open. The last one, kept below for its location and
+constraint, was settled by ADR 0004 (accepted, option A). It fits inside R9.
 
 **FIXED-9 (was GAP-4). The partial-capture fill now has a pre-reset guard.**
 Not touched by the branch. The fill in `_merge_usage` copies the desktop 5h
@@ -546,8 +546,10 @@ void, the same way `_merge_window` voids a desktop sample that predates a
 known reset. That check can live in `_update_display`, where `_last_reset`
 is at hand, or the capture script can persist the dropped window's
 `resets_at` so the guard survives an app restart. Both stay inside
-`~/.tokease`. The choice between the two is an architecture decision, opened
-as [ADR 0004](../adr/0004-garde-pre-reset-capture-partielle.md).
+`~/.tokease`. [ADR 0004](../adr/0004-garde-pre-reset-capture-partielle.md)
+(accepted, option A) chose the first: the check is `_predates_last_reset` in
+`tracker.py`, called from `_update_display`, and `TestPreResetGuard` in
+`tests/test_tracker.py` covers it.
 
 ### 7.4 Choices that belong to the product owner
 

@@ -129,6 +129,10 @@ def _render_dynamic_icon(session_pct, weekly_pct):
     img = img.resize((_ICON_SIZE_FINAL, _ICON_SIZE_FINAL), Image.LANCZOS)
     try:
         _TOKEASE_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
+        try:  # mkdir's mode is ignored if the dir pre-existed: tighten it anyway
+            _TOKEASE_DIR.chmod(0o700)
+        except OSError:
+            pass
         img.save(_DYNAMIC_ICON_PATH)
     except OSError as exc:  # full disk, read-only or deleted ~/.tokease: keep the last icon
         print(f"tokease: cannot write icon: {exc!r}", file=sys.stderr)
@@ -201,7 +205,7 @@ FIVE_HOUR_DEFAULT = "5-hour: --"
 WEEKLY_DEFAULT = "Weekly: --"
 UPDATED_DEFAULT = "Updated: --"
 # A reading whose capture time is missing or unreadable: R1 has no exception.
-UPDATED_UNKNOWN = "⚠ capture time unknown"
+UPDATED_UNKNOWN = "⚠ Capture time unknown"
 
 # ---------------------------------------------------------------------------
 # Settings persistence (NSUserDefaults)
@@ -251,7 +255,7 @@ def _is_login_item():
         result = subprocess.run(
             ["/usr/bin/osascript", "-e",
              'tell application "System Events" to get the name of every login item'],
-            capture_output=True, text=True, timeout=5,
+            capture_output=True, text=True, timeout=5, check=False,
         )
         return LOGIN_ITEM_NAME in (result.stdout or "")
     except (OSError, subprocess.TimeoutExpired):
@@ -277,7 +281,7 @@ def _set_login_item(enabled, app_path):
             )
         subprocess.run(
             ["/usr/bin/osascript", "-e", script],
-            capture_output=True, timeout=5,
+            capture_output=True, timeout=5, check=False,
         )
     except (OSError, subprocess.TimeoutExpired):
         pass
@@ -880,9 +884,14 @@ class App(rumps.App):
             self.title = pct_text
             self.icon = None
         elif self.display_mode == DISPLAY_ICON:
-            self.title = ""
             if icon_path:
+                self.title = ""
                 self.icon = str(icon_path)
+            else:
+                # No fresh icon (render failed, or Pillow missing). An empty
+                # title with no icon leaves a zero-width, unclickable item and
+                # no way back short of killing the process: show the text.
+                self.title = pct_text
         else:  # DISPLAY_BOTH
             self.title = f"{_TITLE_SPACER}{pct_text}"
             if icon_path:

@@ -25,6 +25,7 @@ Knowledge graph at `graphify-out/`.
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+pip install --only-binary=:all: "ruff==0.15.22"
 ruff check .
 python -m pytest
 ```

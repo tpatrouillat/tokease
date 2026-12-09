@@ -59,12 +59,19 @@ write_with_jq() {
     print_manual_snippet
     return 0
   fi
-  local backup="$SETTINGS.bak.$(date +%Y%m%d-%H%M%S)"
+  # Keep the original permission bits on the backup and the rewritten file
+  # (cp/redirect would otherwise apply the umask, e.g. 0600 → 0644).
+  local orig_mode
+  orig_mode="$(stat -f %Lp "$SETTINGS" 2>/dev/null || true)"
+  local backup
+  backup="$SETTINGS.bak.$(date +%Y%m%d-%H%M%S)"
   cp "$SETTINGS" "$backup"
+  [[ -n "$orig_mode" ]] && chmod "$orig_mode" "$backup" 2>/dev/null || true
   local tmp="$SETTINGS.tokease.tmp"
   if jq --arg cmd "$COMMAND" \
         '.statusLine = {"type": "command", "command": $cmd}' \
         "$SETTINGS" > "$tmp"; then
+    [[ -n "$orig_mode" ]] && chmod "$orig_mode" "$tmp" 2>/dev/null || true
     mv "$tmp" "$SETTINGS"
     echo "✓ statusLine block added to $SETTINGS (backup: $backup)"
   else

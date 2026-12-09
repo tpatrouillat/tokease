@@ -42,3 +42,12 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: 'pip install --only-binary=:all: "pytest==9.1.1" "Pillow==12.3.0"'   # rumps is mocked in the tests, no need to install it
       - run: python -m pytest -q
+
+  shellcheck:
+    name: Shellcheck (informational)
+    runs-on: ubuntu-latest
+    continue-on-error: true      # informational only: never blocks the pipeline
+    steps:
+      - uses: actions/checkout@v4
+      # shellcheck is preinstalled on ubuntu-latest runners
+      - run: shellcheck install.sh uninstall.sh statusline/install-statusline.sh build.sh
