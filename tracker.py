@@ -863,7 +863,7 @@ class App(rumps.App):
             # File present but Claude Code hasn't reported rate_limits yet
             # (it only appears after the first API response of a session,
             # and never on Free or Team/Enterprise plans).
-            self.title = "…"
+            self.title = "[...]"
             self.m5h.title = "Waiting for Claude Code activity…"
             self.m7d.title = "Quota data only exists on Pro or Max plans"
             return
