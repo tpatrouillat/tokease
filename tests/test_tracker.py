@@ -1417,7 +1417,7 @@ class TestStatuslineErrorStates(unittest.TestCase):
     def test_waiting_state(self):
         app = self._make_app()
         app._apply_usage(None, "waiting")
-        self.assertEqual(app.title, "…")
+        self.assertEqual(app.title, "[...]")
         self.assertIn("Waiting", app.m5h.title)
         # Free accounts stay in this state forever: say why, don't show "--".
         self.assertIn("Pro or Max plan", app.m7d.title)
