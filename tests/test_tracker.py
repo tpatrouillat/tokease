@@ -306,6 +306,13 @@ class TestAppDisplay(unittest.TestCase):
             app._update_display(_make_usage(five_hour_pct=30, seven_day_pct=40))
         render.assert_called_once_with(30, 40)
 
+    def test_open_issues_opens_new_issue_page(self):
+        app = self._make_app()
+        with patch.object(tracker.webbrowser, "open") as open_url:
+            app._open_issues(None)
+        open_url.assert_called_once_with(
+            "https://github.com/tpatrouillat/tokease/issues/new")
+
 
 # ---------------------------------------------------------------------------
 # Tests: App error states (statusline-only: nostatusline, waiting, error)
