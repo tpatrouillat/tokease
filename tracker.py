@@ -187,6 +187,7 @@ _TITLE_SPACER = "  "
 # External link (Support submenu). No donation link: GitHub Sponsors isn't
 # set up, and a menu item that 302s to a bare profile is a broken promise.
 STAR_URL = "https://github.com/tpatrouillat/tokease"
+ISSUES_URL = f"{STAR_URL}/issues/new"
 
 # Shown in the Support submenu so a bug report can state which build it is.
 # Keep in sync with setup.py and the git tag.
@@ -677,6 +678,7 @@ class App(rumps.App):
         support_menu = rumps.MenuItem("Support")
         support_menu.add(rumps.MenuItem(f"Tokease {__version__}"))  # no callback: label only
         support_menu.add(rumps.MenuItem("Star on GitHub", callback=self._open_star))
+        support_menu.add(rumps.MenuItem("Report an issue", callback=self._open_issues))
 
         self.menu = [
             self.m5h, self.m7d, None,
@@ -739,6 +741,9 @@ class App(rumps.App):
 
     def _open_star(self, _):
         webbrowser.open(STAR_URL)
+
+    def _open_issues(self, _):
+        webbrowser.open(ISSUES_URL)
 
     def _maybe_notify(self, pct, resets_at=None):
         """Fire a notification when pct crosses a threshold upward.
@@ -863,7 +868,7 @@ class App(rumps.App):
             # File present but Claude Code hasn't reported rate_limits yet
             # (it only appears after the first API response of a session,
             # and never on Free or Team/Enterprise plans).
-            self.title = "…"
+            self.title = "[...]"
             self.m5h.title = "Waiting for Claude Code activity…"
             self.m7d.title = "Quota data only exists on Pro or Max plans"
             return
