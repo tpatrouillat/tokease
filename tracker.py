@@ -576,7 +576,7 @@ def fmt_reset(iso):
     if diff.days == 0:
         h = diff.seconds // 3600
         m = (diff.seconds % 3600) // 60
-        return f"{h}h {m}m" if h else f"{m}m"
+        return f"{h}h {m}m" if h else (f"{m}m" if m else "<1m")
     return dt.astimezone().strftime("%b %d")  # local calendar date, not UTC
 
 

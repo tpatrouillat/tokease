@@ -211,6 +211,11 @@ class TestFmtReset(unittest.TestCase):
         self.assertIn("m", result)
         self.assertNotIn("h", result)
 
+    def test_under_a_minute_away(self):
+        # "0m" read as "already reset"; under a minute is still pending.
+        future = (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat()
+        self.assertEqual(tracker.fmt_reset(future), "<1m")
+
     def test_hours_away(self):
         future = (datetime.now(timezone.utc) + timedelta(hours=2, minutes=15)).isoformat()
         result = tracker.fmt_reset(future)
