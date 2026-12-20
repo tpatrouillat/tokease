@@ -2056,6 +2056,8 @@ class TokenFreeInvariantTest(unittest.TestCase):
         "urllib", "requests", "httpx", "http", "socket", "aiohttp",
         "ftplib", "smtplib", "telnetlib", "xmlrpc", "asyncio", "ssl",
         "keyring", "secretstorage",
+        # Dynamic imports would let any of the above in under a computed name.
+        "importlib",
         # PyObjC bridge to the Keychain. objc/Quartz/CoreGraphics stay
         # allowed: the roadmap plans to draw the icon with them.
         "Security",
@@ -2063,7 +2065,8 @@ class TokenFreeInvariantTest(unittest.TestCase):
     # Reading a credential back, whether through the CLI or the Security
     # framework that PyObjC puts within reach.
     FORBIDDEN_STRINGS = ("find-generic-password", "SecItemCopyMatching",
-                         "NSURLSession", "Claude Code-credentials")
+                         "NSURLSession", "Claude Code-credentials",
+                         ".credentials.json")
 
     @staticmethod
     def _shipped():
@@ -2117,6 +2120,18 @@ class TokenFreeInvariantTest(unittest.TestCase):
                         f"able to reach the network (ADR 0002).",
                     )
 
+    def test_no_shipped_file_calls_dunder_import(self):
+        # __import__("urllib.request") slips past the Import/ImportFrom scan.
+        for name, _source, tree in self._trees():
+            for node in ast.walk(tree):
+                self.assertFalse(
+                    isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Name)
+                    and node.func.id == "__import__",
+                    f"{name} calls __import__: dynamic imports bypass the "
+                    f"token-free guard (ADR 0002).",
+                )
+
     def test_no_shipped_file_names_a_credential_api(self):
         for name, _source, tree in self._trees():
             docstrings = {
@@ -2136,7 +2151,21 @@ class TokenFreeInvariantTest(unittest.TestCase):
             attributes = [
                 n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)
             ]
+            # `from Foundation import NSURLSession` binds the API as a bare
+            # name, which neither the literal nor the attribute scan sees.
+            imported = [
+                alias_name
+                for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)
+                for a in n.names
+                for alias_name in (a.name, a.asname) if alias_name
+            ]
             for needle in self.FORBIDDEN_STRINGS:
+                for imported_name in imported:
+                    self.assertNotIn(
+                        needle, imported_name,
+                        f"{name} imports {imported_name!r}: Tokease must never "
+                        f"read a credential (ADR 0002).",
+                    )
                 for text in literals:
                     self.assertNotIn(
                         needle, text,
