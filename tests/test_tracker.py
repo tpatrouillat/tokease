@@ -1969,6 +1969,23 @@ class TestStrategyGaps(unittest.TestCase):
             app._maybe_notify(85, (base - timedelta(seconds=1)).isoformat())
         self.assertEqual(len(calls), 1)
 
+    def test_a_forward_jittery_reset_time_does_not_realert(self):
+        # The same drift the other way: later by a second or two is still the
+        # same window, also when the reset time wobbles back and forth.
+        base = datetime.now(timezone.utc) + timedelta(hours=4)
+        for offsets in ((0, 1, 2), (0, -1, 0, 1)):
+            with self.subTest(offsets=offsets):
+                app = self._make_app()
+                app.alerts_enabled = True
+                calls = []
+                with patch.object(tracker.rumps, "notification",
+                                  side_effect=lambda **k: calls.append(k)):
+                    app._maybe_notify(50, base.isoformat())
+                    for offset in offsets:
+                        app._maybe_notify(
+                            85, (base + timedelta(seconds=offset)).isoformat())
+                self.assertEqual(len(calls), 1)
+
     def test_no_stale_marker_on_a_title_showing_no_number(self):
         # The 5h window is void by age and the weekly one is not on the title,
         # so the title is just a dash. Marking a dash as stale says nothing.

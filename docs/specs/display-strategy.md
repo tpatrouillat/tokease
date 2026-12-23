@@ -309,7 +309,7 @@ The CLI user's case.
 | F10 | Weekly crosses 80 % | none, by design | CHOICE-7 |
 | F11 | Homebrew or source install | never delivered by macOS | documented |
 | F12 | Desktop feed already alerted in the new window, then the statusline sees the new reset time (C16) | none | FIXED-5 |
-| F13 | The 5h `resets_at` value drifts by a second inside one window (not observed, the documented shape is one fixed time per window) | none, only a later reset time marks a new window | FIXED-5 (`test_a_jittery_reset_time_does_not_realert`) |
+| F13 | The 5h `resets_at` value drifts by a second inside one window (not observed, the documented shape is one fixed time per window) | none, only a reset time more than a minute later marks a new window | FIXED-5 (`test_a_jittery_reset_time_does_not_realert`, `test_a_forward_jittery_reset_time_does_not_realert`) |
 
 ## 7. Verdicts
 

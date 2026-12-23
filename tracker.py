@@ -751,8 +751,8 @@ class App(rumps.App):
         A window carries its own reset time, so a reset time later than the one
         on file means a new window. Its baseline is 0 whatever the old one
         reached, otherwise a new window opening under the previous value would
-        never look like a crossing and its alert would be lost. Only a later
-        time counts: an unchanged or jittery one is the same window running.
+        never look like a crossing and its alert would be lost. Only a time
+        over a minute later counts: a smaller drift is the same window running.
         """
         now = datetime.now(timezone.utc)
         previous = self._last_pct
@@ -769,7 +769,7 @@ class App(rumps.App):
         if not self.alerts_enabled or previous is None:
             return
         opened = _parse_iso(resets_at)
-        if opened is not None and seen is not None and opened > seen:
+        if opened is not None and seen is not None and (opened - seen).total_seconds() > 60:
             previous = 0
         crossed = [t for t in NOTIFY_THRESHOLDS if previous < t <= pct]
         if not crossed:
