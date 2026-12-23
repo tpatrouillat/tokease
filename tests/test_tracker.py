@@ -211,6 +211,11 @@ class TestFmtReset(unittest.TestCase):
         self.assertIn("m", result)
         self.assertNotIn("h", result)
 
+    def test_under_a_minute_away(self):
+        # "0m" read as "already reset"; under a minute is still pending.
+        future = (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat()
+        self.assertEqual(tracker.fmt_reset(future), "<1m")
+
     def test_hours_away(self):
         future = (datetime.now(timezone.utc) + timedelta(hours=2, minutes=15)).isoformat()
         result = tracker.fmt_reset(future)
@@ -305,6 +310,13 @@ class TestAppDisplay(unittest.TestCase):
         with patch.object(tracker, "_render_dynamic_icon") as render:
             app._update_display(_make_usage(five_hour_pct=30, seven_day_pct=40))
         render.assert_called_once_with(30, 40)
+
+    def test_open_issues_opens_new_issue_page(self):
+        app = self._make_app()
+        with patch.object(tracker.webbrowser, "open") as open_url:
+            app._open_issues(None)
+        open_url.assert_called_once_with(
+            "https://github.com/tpatrouillat/tokease/issues/new")
 
 
 # ---------------------------------------------------------------------------
@@ -1417,7 +1429,7 @@ class TestStatuslineErrorStates(unittest.TestCase):
     def test_waiting_state(self):
         app = self._make_app()
         app._apply_usage(None, "waiting")
-        self.assertEqual(app.title, "…")
+        self.assertEqual(app.title, "[...]")
         self.assertIn("Waiting", app.m5h.title)
         # Free accounts stay in this state forever: say why, don't show "--".
         self.assertIn("Pro or Max plan", app.m7d.title)
@@ -1957,6 +1969,23 @@ class TestStrategyGaps(unittest.TestCase):
             app._maybe_notify(85, (base - timedelta(seconds=1)).isoformat())
         self.assertEqual(len(calls), 1)
 
+    def test_a_forward_jittery_reset_time_does_not_realert(self):
+        # The same drift the other way: later by a second or two is still the
+        # same window, also when the reset time wobbles back and forth.
+        base = datetime.now(timezone.utc) + timedelta(hours=4)
+        for offsets in ((0, 1, 2), (0, -1, 0, 1)):
+            with self.subTest(offsets=offsets):
+                app = self._make_app()
+                app.alerts_enabled = True
+                calls = []
+                with patch.object(tracker.rumps, "notification",
+                                  side_effect=lambda **k: calls.append(k)):
+                    app._maybe_notify(50, base.isoformat())
+                    for offset in offsets:
+                        app._maybe_notify(
+                            85, (base + timedelta(seconds=offset)).isoformat())
+                self.assertEqual(len(calls), 1)
+
     def test_no_stale_marker_on_a_title_showing_no_number(self):
         # The 5h window is void by age and the weekly one is not on the title,
         # so the title is just a dash. Marking a dash as stale says nothing.
@@ -2049,6 +2078,8 @@ class TokenFreeInvariantTest(unittest.TestCase):
         "urllib", "requests", "httpx", "http", "socket", "aiohttp",
         "ftplib", "smtplib", "telnetlib", "xmlrpc", "asyncio", "ssl",
         "keyring", "secretstorage",
+        # Dynamic imports would let any of the above in under a computed name.
+        "importlib",
         # PyObjC bridge to the Keychain. objc/Quartz/CoreGraphics stay
         # allowed: the roadmap plans to draw the icon with them.
         "Security",
@@ -2056,7 +2087,8 @@ class TokenFreeInvariantTest(unittest.TestCase):
     # Reading a credential back, whether through the CLI or the Security
     # framework that PyObjC puts within reach.
     FORBIDDEN_STRINGS = ("find-generic-password", "SecItemCopyMatching",
-                         "NSURLSession", "Claude Code-credentials")
+                         "NSURLSession", "Claude Code-credentials",
+                         ".credentials.json")
 
     @staticmethod
     def _shipped():
@@ -2110,6 +2142,18 @@ class TokenFreeInvariantTest(unittest.TestCase):
                         f"able to reach the network (ADR 0002).",
                     )
 
+    def test_no_shipped_file_calls_dunder_import(self):
+        # __import__("urllib.request") slips past the Import/ImportFrom scan.
+        for name, _source, tree in self._trees():
+            for node in ast.walk(tree):
+                self.assertFalse(
+                    isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Name)
+                    and node.func.id == "__import__",
+                    f"{name} calls __import__: dynamic imports bypass the "
+                    f"token-free guard (ADR 0002).",
+                )
+
     def test_no_shipped_file_names_a_credential_api(self):
         for name, _source, tree in self._trees():
             docstrings = {
@@ -2129,7 +2173,21 @@ class TokenFreeInvariantTest(unittest.TestCase):
             attributes = [
                 n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)
             ]
+            # `from Foundation import NSURLSession` binds the API as a bare
+            # name, which neither the literal nor the attribute scan sees.
+            imported = [
+                alias_name
+                for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)
+                for a in n.names
+                for alias_name in (a.name, a.asname) if alias_name
+            ]
             for needle in self.FORBIDDEN_STRINGS:
+                for imported_name in imported:
+                    self.assertNotIn(
+                        needle, imported_name,
+                        f"{name} imports {imported_name!r}: Tokease must never "
+                        f"read a credential (ADR 0002).",
+                    )
                 for text in literals:
                     self.assertNotIn(
                         needle, text,

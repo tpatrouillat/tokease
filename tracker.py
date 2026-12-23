@@ -187,6 +187,7 @@ _TITLE_SPACER = "  "
 # External link (Support submenu). No donation link: GitHub Sponsors isn't
 # set up, and a menu item that 302s to a bare profile is a broken promise.
 STAR_URL = "https://github.com/tpatrouillat/tokease"
+ISSUES_URL = f"{STAR_URL}/issues/new"
 
 # Shown in the Support submenu so a bug report can state which build it is.
 # Keep in sync with setup.py and the git tag.
@@ -575,7 +576,7 @@ def fmt_reset(iso):
     if diff.days == 0:
         h = diff.seconds // 3600
         m = (diff.seconds % 3600) // 60
-        return f"{h}h {m}m" if h else f"{m}m"
+        return f"{h}h {m}m" if h else (f"{m}m" if m else "<1m")
     return dt.astimezone().strftime("%b %d")  # local calendar date, not UTC
 
 
@@ -677,6 +678,7 @@ class App(rumps.App):
         support_menu = rumps.MenuItem("Support")
         support_menu.add(rumps.MenuItem(f"Tokease {__version__}"))  # no callback: label only
         support_menu.add(rumps.MenuItem("Star on GitHub", callback=self._open_star))
+        support_menu.add(rumps.MenuItem("Report an issue", callback=self._open_issues))
 
         self.menu = [
             self.m5h, self.m7d, None,
@@ -740,14 +742,17 @@ class App(rumps.App):
     def _open_star(self, _):
         webbrowser.open(STAR_URL)
 
+    def _open_issues(self, _):
+        webbrowser.open(ISSUES_URL)
+
     def _maybe_notify(self, pct, resets_at=None):
         """Fire a notification when pct crosses a threshold upward.
 
         A window carries its own reset time, so a reset time later than the one
         on file means a new window. Its baseline is 0 whatever the old one
         reached, otherwise a new window opening under the previous value would
-        never look like a crossing and its alert would be lost. Only a later
-        time counts: an unchanged or jittery one is the same window running.
+        never look like a crossing and its alert would be lost. Only a time
+        over a minute later counts: a smaller drift is the same window running.
         """
         now = datetime.now(timezone.utc)
         previous = self._last_pct
@@ -764,7 +769,7 @@ class App(rumps.App):
         if not self.alerts_enabled or previous is None:
             return
         opened = _parse_iso(resets_at)
-        if opened is not None and seen is not None and opened > seen:
+        if opened is not None and seen is not None and (opened - seen).total_seconds() > 60:
             previous = 0
         crossed = [t for t in NOTIFY_THRESHOLDS if previous < t <= pct]
         if not crossed:
@@ -863,7 +868,7 @@ class App(rumps.App):
             # File present but Claude Code hasn't reported rate_limits yet
             # (it only appears after the first API response of a session,
             # and never on Free or Team/Enterprise plans).
-            self.title = "…"
+            self.title = "[...]"
             self.m5h.title = "Waiting for Claude Code activity…"
             self.m7d.title = "Quota data only exists on Pro or Max plans"
             return
