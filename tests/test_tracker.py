@@ -1116,6 +1116,20 @@ class TestDesktopSource(TestStatuslineSource):
         self.assertIsNone(data)
         self.assertEqual(err, "nostatusline")  # behavior unchanged without desktop
 
+    def test_non_utf8_statusline_falls_back_to_desktop(self):
+        # UnicodeDecodeError is a ValueError, not an OSError: it used to escape
+        # fetch_usage() before the desktop source was ever read.
+        self._file.write_bytes(b"\xff\xfe")
+        data, err = tracker.fetch_usage()
+        self.assertIsNone(data)
+        self.assertEqual(err, "error")
+        self._write_desktop({"version": 2, "samples": [self._sample(2000_000, fh=42, sd=7)]})
+        data, err = tracker.fetch_usage()
+        self.assertIsNone(err)
+        self.assertEqual(data["five_hour"]["utilization"], 42)
+        self.assertEqual(data["seven_day"]["utilization"], 7)
+        self.assertEqual(data["_meta"]["source"], "desktop")
+
     def test_invalid_desktop_file_is_ignored(self):
         self._desktop.write_text("not json{{{", encoding="utf-8")
         _, err = tracker.fetch_usage()

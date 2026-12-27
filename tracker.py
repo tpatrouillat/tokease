@@ -359,7 +359,7 @@ def _read_statusline_usage():
         raw = _STATUSLINE_FILE.read_text(encoding="utf-8")
     except FileNotFoundError:
         return None, "nostatusline"
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return None, "error"
     try:
         payload = json.loads(raw)
