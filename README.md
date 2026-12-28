@@ -70,6 +70,8 @@ brew services start tokease   # starts it now, and again at login
 
 Bypasses Gatekeeper (no Apple Developer signing required), installs the Python virtualenv automatically, and `brew upgrade` handles updates.
 
+If you wired the optional statusline, `brew upgrade` does not refresh the copy of the capture script in `~/.tokease/`. Re-run `bash "$(brew --prefix)/opt/tokease/libexec/statusline/install-statusline.sh"` after upgrading and answer `n` to the prompt: the script is already copied by then, and your `settings.json` is left alone.
+
 ## Install from Source
 
 ```bash
