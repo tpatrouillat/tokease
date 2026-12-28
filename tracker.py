@@ -363,7 +363,7 @@ def _read_statusline_usage():
         return None, "error"
     try:
         payload = json.loads(raw)
-    except (json.JSONDecodeError, UnicodeDecodeError):
+    except (ValueError, RecursionError):
         return None, "error"
     if not isinstance(payload, dict):
         return None, "error"
@@ -383,8 +383,8 @@ def _read_statusline_usage():
 
 
 def _is_number(value):
-    """Strict int/float — excludes bool (JSON true/false would pass isinstance int)."""
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
+    """Strict finite int/float: no bool (an int subclass), NaN, Infinity or absurd magnitude."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and -1e14 < value < 1e14
 
 
 def _desktop_sample_to_data(sample):
@@ -413,7 +413,7 @@ def _read_desktop_usage():
     """
     try:
         payload = json.loads(_DESKTOP_HISTORY_FILE.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+    except (OSError, ValueError, RecursionError):
         return None
     if not isinstance(payload, dict) or payload.get("version") != 2:
         return None
@@ -431,7 +431,7 @@ def _captured_at(data):
     """Capture epoch of a normalized source; 0.0 when absent/invalid."""
     try:
         return float(data.get("_meta", {}).get("captured_at") or 0)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return 0.0
 
 

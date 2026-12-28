@@ -1130,6 +1130,26 @@ class TestDesktopSource(TestStatuslineSource):
         self.assertEqual(data["seven_day"]["utilization"], 7)
         self.assertEqual(data["_meta"]["source"], "desktop")
 
+    def test_absurd_desktop_numbers_fall_back_to_the_previous_sample(self):
+        good = self._sample(2000_000, fh=42)
+        for bad in (float("nan"), float("inf"), 10**400, 9e14):
+            for sample in (self._sample(bad, fh=5), self._sample(3000_000, fh=bad)):
+                with self.subTest(sample=str(sample)[:60]):
+                    self._write_desktop({"version": 2, "samples": [good, sample]})
+                    data, err = tracker.fetch_usage()
+                    self.assertIsNone(err)
+                    self.assertEqual(data["five_hour"]["utilization"], 42)
+
+    def test_too_deeply_nested_files_are_ignored(self):
+        deep = "[" * 200_000 + "]" * 200_000
+        self._desktop.write_text(deep, encoding="utf-8")
+        self.assertEqual(tracker.fetch_usage(), (None, "nostatusline"))
+        self._file.write_text(deep, encoding="utf-8")
+        self.assertEqual(tracker.fetch_usage(), (None, "error"))
+
+    def test_oversized_captured_at_is_treated_as_unknown(self):
+        self.assertEqual(tracker._captured_at({"_meta": {"captured_at": 10**400}}), 0.0)
+
     def test_invalid_desktop_file_is_ignored(self):
         self._desktop.write_text("not json{{{", encoding="utf-8")
         _, err = tracker.fetch_usage()
