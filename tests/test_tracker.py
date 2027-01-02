@@ -1760,6 +1760,10 @@ class TestRenderIcon(unittest.TestCase):
         p = tracker._render_dynamic_icon(150, 999)
         self.assertTrue(Path(p).exists())
 
+    def test_returns_none_when_the_png_cannot_be_saved(self):
+        with patch.object(tracker.Image.Image, "save", side_effect=OSError("disk full")):
+            self.assertIsNone(tracker._render_dynamic_icon(50, 30))
+
 
 # ---------------------------------------------------------------------------
 # Tests: freshness label with a malformed captured_at
