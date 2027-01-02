@@ -509,6 +509,13 @@ class TestConstants(unittest.TestCase):
         # Icon geometry = 2 rings (outer 5h, inner weekly).
         self.assertEqual(len(tracker._RING_RADII), 2)
 
+    def test_setup_py_versions_match_tracker(self):
+        # Read as text: executing setup.py would launch py2app.
+        source = (Path(tracker.__file__).parent / "setup.py").read_text(encoding="utf-8")
+        for key in ("CFBundleVersion", "CFBundleShortVersionString"):
+            with self.subTest(key=key):
+                self.assertIn(f'"{key}": "{tracker.__version__}"', source)
+
 
 # ---------------------------------------------------------------------------
 # Tests: Edge cases in display with weird data
