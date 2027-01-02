@@ -41,7 +41,8 @@ doesn't touch.
 
 To remove the app's files, run `uninstall.sh`, which deletes `~/.tokease/`, the
 LaunchAgent, and the Tokease `statusLine` block (with a backup). Homebrew users:
-run it first (`bash "$(brew --prefix)/opt/tokease/libexec/uninstall.sh"`), then
+stop the app with `brew services stop tokease`, run
+`bash "$(brew --prefix)/opt/tokease/libexec/uninstall.sh"`, then
 `brew uninstall tokease`. `brew uninstall` alone removes the app but leaves
 `~/.tokease/` and the statusline wiring in place.
 

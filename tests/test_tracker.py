@@ -211,6 +211,11 @@ class TestFmtReset(unittest.TestCase):
         self.assertIn("m", result)
         self.assertNotIn("h", result)
 
+    def test_under_a_minute_away(self):
+        # "0m" read as "already reset"; under a minute is still pending.
+        future = (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat()
+        self.assertEqual(tracker.fmt_reset(future), "<1m")
+
     def test_hours_away(self):
         future = (datetime.now(timezone.utc) + timedelta(hours=2, minutes=15)).isoformat()
         result = tracker.fmt_reset(future)
@@ -305,6 +310,13 @@ class TestAppDisplay(unittest.TestCase):
         with patch.object(tracker, "_render_dynamic_icon") as render:
             app._update_display(_make_usage(five_hour_pct=30, seven_day_pct=40))
         render.assert_called_once_with(30, 40)
+
+    def test_open_issues_opens_new_issue_page(self):
+        app = self._make_app()
+        with patch.object(tracker.webbrowser, "open") as open_url:
+            app._open_issues(None)
+        open_url.assert_called_once_with(
+            "https://github.com/tpatrouillat/tokease/issues/new")
 
 
 # ---------------------------------------------------------------------------
@@ -496,6 +508,13 @@ class TestConstants(unittest.TestCase):
     def test_two_rings_only(self):
         # Icon geometry = 2 rings (outer 5h, inner weekly).
         self.assertEqual(len(tracker._RING_RADII), 2)
+
+    def test_setup_py_versions_match_tracker(self):
+        # Read as text: executing setup.py would launch py2app.
+        source = (Path(tracker.__file__).parent / "setup.py").read_text(encoding="utf-8")
+        for key in ("CFBundleVersion", "CFBundleShortVersionString"):
+            with self.subTest(key=key):
+                self.assertIn(f'"{key}": "{tracker.__version__}"', source)
 
 
 # ---------------------------------------------------------------------------
@@ -1104,6 +1123,40 @@ class TestDesktopSource(TestStatuslineSource):
         self.assertIsNone(data)
         self.assertEqual(err, "nostatusline")  # behavior unchanged without desktop
 
+    def test_non_utf8_statusline_falls_back_to_desktop(self):
+        # UnicodeDecodeError is a ValueError, not an OSError: it used to escape
+        # fetch_usage() before the desktop source was ever read.
+        self._file.write_bytes(b"\xff\xfe")
+        data, err = tracker.fetch_usage()
+        self.assertIsNone(data)
+        self.assertEqual(err, "error")
+        self._write_desktop({"version": 2, "samples": [self._sample(2000_000, fh=42, sd=7)]})
+        data, err = tracker.fetch_usage()
+        self.assertIsNone(err)
+        self.assertEqual(data["five_hour"]["utilization"], 42)
+        self.assertEqual(data["seven_day"]["utilization"], 7)
+        self.assertEqual(data["_meta"]["source"], "desktop")
+
+    def test_absurd_desktop_numbers_fall_back_to_the_previous_sample(self):
+        good = self._sample(2000_000, fh=42)
+        for bad in (float("nan"), float("inf"), 10**400, 9e14):
+            for sample in (self._sample(bad, fh=5), self._sample(3000_000, fh=bad)):
+                with self.subTest(sample=str(sample)[:60]):
+                    self._write_desktop({"version": 2, "samples": [good, sample]})
+                    data, err = tracker.fetch_usage()
+                    self.assertIsNone(err)
+                    self.assertEqual(data["five_hour"]["utilization"], 42)
+
+    def test_too_deeply_nested_files_are_ignored(self):
+        deep = "[" * 200_000 + "]" * 200_000
+        self._desktop.write_text(deep, encoding="utf-8")
+        self.assertEqual(tracker.fetch_usage(), (None, "nostatusline"))
+        self._file.write_text(deep, encoding="utf-8")
+        self.assertEqual(tracker.fetch_usage(), (None, "error"))
+
+    def test_oversized_captured_at_is_treated_as_unknown(self):
+        self.assertEqual(tracker._captured_at({"_meta": {"captured_at": 10**400}}), 0.0)
+
     def test_invalid_desktop_file_is_ignored(self):
         self._desktop.write_text("not json{{{", encoding="utf-8")
         _, err = tracker.fetch_usage()
@@ -1417,7 +1470,7 @@ class TestStatuslineErrorStates(unittest.TestCase):
     def test_waiting_state(self):
         app = self._make_app()
         app._apply_usage(None, "waiting")
-        self.assertEqual(app.title, "…")
+        self.assertEqual(app.title, "[...]")
         self.assertIn("Waiting", app.m5h.title)
         # Free accounts stay in this state forever: say why, don't show "--".
         self.assertIn("Pro or Max plan", app.m7d.title)
@@ -1714,6 +1767,10 @@ class TestRenderIcon(unittest.TestCase):
         p = tracker._render_dynamic_icon(150, 999)
         self.assertTrue(Path(p).exists())
 
+    def test_returns_none_when_the_png_cannot_be_saved(self):
+        with patch.object(tracker.Image.Image, "save", side_effect=OSError("disk full")):
+            self.assertIsNone(tracker._render_dynamic_icon(50, 30))
+
 
 # ---------------------------------------------------------------------------
 # Tests: freshness label with a malformed captured_at
@@ -1957,6 +2014,23 @@ class TestStrategyGaps(unittest.TestCase):
             app._maybe_notify(85, (base - timedelta(seconds=1)).isoformat())
         self.assertEqual(len(calls), 1)
 
+    def test_a_forward_jittery_reset_time_does_not_realert(self):
+        # The same drift the other way: later by a second or two is still the
+        # same window, also when the reset time wobbles back and forth.
+        base = datetime.now(timezone.utc) + timedelta(hours=4)
+        for offsets in ((0, 1, 2), (0, -1, 0, 1)):
+            with self.subTest(offsets=offsets):
+                app = self._make_app()
+                app.alerts_enabled = True
+                calls = []
+                with patch.object(tracker.rumps, "notification",
+                                  side_effect=lambda **k: calls.append(k)):
+                    app._maybe_notify(50, base.isoformat())
+                    for offset in offsets:
+                        app._maybe_notify(
+                            85, (base + timedelta(seconds=offset)).isoformat())
+                self.assertEqual(len(calls), 1)
+
     def test_no_stale_marker_on_a_title_showing_no_number(self):
         # The 5h window is void by age and the weekly one is not on the title,
         # so the title is just a dash. Marking a dash as stale says nothing.
@@ -2049,6 +2123,8 @@ class TokenFreeInvariantTest(unittest.TestCase):
         "urllib", "requests", "httpx", "http", "socket", "aiohttp",
         "ftplib", "smtplib", "telnetlib", "xmlrpc", "asyncio", "ssl",
         "keyring", "secretstorage",
+        # Dynamic imports would let any of the above in under a computed name.
+        "importlib",
         # PyObjC bridge to the Keychain. objc/Quartz/CoreGraphics stay
         # allowed: the roadmap plans to draw the icon with them.
         "Security",
@@ -2056,7 +2132,8 @@ class TokenFreeInvariantTest(unittest.TestCase):
     # Reading a credential back, whether through the CLI or the Security
     # framework that PyObjC puts within reach.
     FORBIDDEN_STRINGS = ("find-generic-password", "SecItemCopyMatching",
-                         "NSURLSession", "Claude Code-credentials")
+                         "NSURLSession", "Claude Code-credentials",
+                         ".credentials.json")
 
     @staticmethod
     def _shipped():
@@ -2110,6 +2187,18 @@ class TokenFreeInvariantTest(unittest.TestCase):
                         f"able to reach the network (ADR 0002).",
                     )
 
+    def test_no_shipped_file_calls_dunder_import(self):
+        # __import__("urllib.request") slips past the Import/ImportFrom scan.
+        for name, _source, tree in self._trees():
+            for node in ast.walk(tree):
+                self.assertFalse(
+                    isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Name)
+                    and node.func.id == "__import__",
+                    f"{name} calls __import__: dynamic imports bypass the "
+                    f"token-free guard (ADR 0002).",
+                )
+
     def test_no_shipped_file_names_a_credential_api(self):
         for name, _source, tree in self._trees():
             docstrings = {
@@ -2129,7 +2218,21 @@ class TokenFreeInvariantTest(unittest.TestCase):
             attributes = [
                 n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)
             ]
+            # `from Foundation import NSURLSession` binds the API as a bare
+            # name, which neither the literal nor the attribute scan sees.
+            imported = [
+                alias_name
+                for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)
+                for a in n.names
+                for alias_name in (a.name, a.asname) if alias_name
+            ]
             for needle in self.FORBIDDEN_STRINGS:
+                for imported_name in imported:
+                    self.assertNotIn(
+                        needle, imported_name,
+                        f"{name} imports {imported_name!r}: Tokease must never "
+                        f"read a credential (ADR 0002).",
+                    )
                 for text in literals:
                     self.assertNotIn(
                         needle, text,

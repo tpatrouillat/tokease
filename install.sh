@@ -73,14 +73,14 @@ echo ""
 read -r -p "Start the tracker automatically at login? (y/n): " auto_start || auto_start="n"
 
 # The paths get interpolated into XML below: & and < would corrupt the plist.
-if [[ "$auto_start" =~ ^[Yy]$ && ( "$SCRIPT_DIR" == *"&"* || "$SCRIPT_DIR" == *"<"* ) ]]; then
+if [[ "$auto_start" =~ ^[Yy] && ( "$SCRIPT_DIR" == *"&"* || "$SCRIPT_DIR" == *"<"* ) ]]; then
     echo "The install path contains '&' or '<', which breaks the LaunchAgent plist." >&2
     echo "Skipping auto-start setup. Move the folder to a simpler path and re-run," >&2
     echo "or start Tokease manually (command shown below)." >&2
     auto_start="n"
 fi
 
-if [[ "$auto_start" =~ ^[Yy]$ ]]; then
+if [[ "$auto_start" =~ ^[Yy] ]]; then
     mkdir -p "$LAUNCH_AGENT_DIR"
 
     # Unload any prior install before overwriting — avoids two trackers
@@ -136,9 +136,9 @@ echo ""
 # Only offer to start it when the LaunchAgent didn't already do it — two
 # running copies means two identical icons in the menu bar, and the second
 # one survives Quit.
-if [[ ! "$auto_start" =~ ^[Yy]$ ]]; then
+if [[ ! "$auto_start" =~ ^[Yy] ]]; then
     read -r -p "Start the tracker now? (y/n): " start_now || start_now="n"
-    if [[ "$start_now" =~ ^[Yy]$ ]]; then
+    if [[ "$start_now" =~ ^[Yy] ]]; then
         echo "Starting Tokease..."
         nohup "$VENV_DIR/bin/python" "$SCRIPT_DIR/tracker.py" >/dev/null 2>&1 &
     fi

@@ -70,6 +70,8 @@ brew services start tokease   # starts it now, and again at login
 
 Bypasses Gatekeeper (no Apple Developer signing required), installs the Python virtualenv automatically, and `brew upgrade` handles updates.
 
+If you wired the optional statusline, `brew upgrade` does not refresh the copy of the capture script in `~/.tokease/`. Re-run `bash "$(brew --prefix)/opt/tokease/libexec/statusline/install-statusline.sh"` after upgrading and answer `n` to the prompt: the script is already copied by then, and your `settings.json` is left alone.
+
 ## Install from Source
 
 ```bash
@@ -98,10 +100,11 @@ If the Claude desktop app is running, you are done. Optionally wire up the statu
 ## Uninstall
 
 - **From source:** `bash uninstall.sh` removes the LaunchAgent, the `~/.tokease/` data, and the Tokease `statusLine` block from `~/.claude/settings.json` (with a backup). Then delete the cloned folder.
-- **Homebrew:** run the same cleanup first, then remove the formula:
+- **Homebrew:** stop the app, run the same cleanup, then remove the formula:
   ```bash
+  brew services stop tokease
   bash "$(brew --prefix)/opt/tokease/libexec/uninstall.sh"
-  brew services stop tokease && brew uninstall tokease
+  brew uninstall tokease
   ```
   `brew uninstall` alone removes the app but leaves `~/.tokease/` and any statusline wiring in place.
 
@@ -163,7 +166,7 @@ A local, opt-in **drift estimator** (estimate usage between captures from the lo
 venv/bin/python -m unittest discover -s tests
 ```
 
-(Works with the install-script venv as-is. CI runs the same suite via `pytest` across Python 3.10–3.13. To run it that way locally: `pip install pytest && python -m pytest -q`.)
+(Works with the install-script venv as-is. CI runs the same suite via `pytest` across Python 3.10–3.14. To run it that way locally: `pip install pytest && python -m pytest -q`.)
 
 Tests cover both source readers, the freshness merge, reset logic, time formatting, and display logic using mocked data (no real API calls).
 
